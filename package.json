@@ -2,6 +2,7 @@
   "name": "@molgenis-experimental/molgenis-app-lifelines-webshop",
   "version": "4.7.8",
   "license": "LGPL-3.0",
+  "packageManager": "yarn@1.22.22",
   "publishConfig": {
     "access": "public"
   },
