@@ -1,0 +1,87 @@
+version: 2.1
+
+# Replaces the Jenkinsfile pipeline.
+# Required env vars (set in the "molgenis-release" context):
+#   GITHUB_TOKEN  - push access to master, used by semantic-release
+#   NPM_TOKEN     - publish rights for the @molgenis-experimental scope
+#   CODECOV_TOKEN - upload token for this repo
+
+orbs:
+  codecov: codecov/codecov@4
+
+executors:
+  node:
+    docker:
+      # node-sass 4.x does not support Node 16+
+      - image: cimg/node:14.21
+    working_directory: ~/repo
+
+jobs:
+  test:
+    executor: node
+    steps:
+      - checkout
+      - restore_cache:
+          keys:
+            - yarn-v1-{{ checksum "yarn.lock" }}
+      - run:
+          name: Prepare config
+          command: cp .lifelinesrc.example .lifelinesrc
+      - run:
+          name: Install dependencies
+          command: yarn install --frozen-lockfile
+      - save_cache:
+          key: yarn-v1-{{ checksum "yarn.lock" }}
+          paths:
+            - ~/.cache/yarn
+      - run:
+          name: Lint
+          command: yarn lint
+      - run:
+          name: Lint SCSS
+          command: yarn lint:scss
+      - run:
+          name: Unit tests
+          command: yarn test:unit
+      - codecov/upload:
+          flags: unit
+      - run:
+          name: Build
+          command: yarn build
+      - persist_to_workspace:
+          root: .
+          paths:
+            - .
+
+  release:
+    executor: node
+    steps:
+      - attach_workspace:
+          at: .
+      - run:
+          name: Skip release commits
+          command: |
+            if git log -1 --pretty=%B | grep -q '\[skip ci\]'; then
+              circleci-agent step halt
+            fi
+      - run:
+          name: semantic-release
+          environment:
+            GIT_AUTHOR_NAME: molgenis-ci
+            GIT_AUTHOR_EMAIL: molgenis+ci@gmail.com
+            GIT_COMMITTER_NAME: molgenis-ci
+            GIT_COMMITTER_EMAIL: molgenis+ci@gmail.com
+          command: npx semantic-release
+
+workflows:
+  build-and-release:
+    jobs:
+      - test:
+          context: molgenis-release
+      - release:
+          context: molgenis-release
+          requires:
+            - test
+          filters:
+            branches:
+              only: master
