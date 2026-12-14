@@ -43,7 +43,9 @@ jobs:
           command: yarn lint:scss
       - run:
           name: Unit tests
-          command: yarn test:unit
+          # Jest sees the host's CPUs, not the container's; without a cap it
+          # starts too many workers and the job runs out of memory
+          command: yarn test:unit --maxWorkers=2
       - codecov/upload:
           flags: unit
       - run:
