@@ -12,8 +12,9 @@ orbs:
 executors:
   node:
     docker:
-      # node-sass 4.x does not support Node 16+
-      - image: cimg/node:14.21
+      # node-sass 4.12 (yarn.lock) only ships prebuilt binaries up to Node 12;
+      # on newer Node it compiles from source, which needs Python (not in the image)
+      - image: cimg/node:12.22
     working_directory: ~/repo
 
 jobs:
